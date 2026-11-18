@@ -104,7 +104,7 @@ def _ocr(img: Image.Image) -> str:
         from rapidocr import RapidOCR
         from rapidocr.utils.log import logger as rapidocr_logger
 
-        level = logging.DEBUG if _ocr_verbose else logging.WARNING
+        level = logging.DEBUG if _ocr_verbose else logging.ERROR
         rapidocr_logger.setLevel(level)
         for handler in rapidocr_logger.handlers:
             handler.setLevel(level)
@@ -176,6 +176,13 @@ def check_invalid_timestamps_found(settings: Settings, found: bool) -> None:
                 "Or try --repair, which fixes misread stamps from neighbouring "
                 "images (list the images in capture order)"
             )
+
+
+def extract_timestamp(imagefile: str) -> str:
+    """Read the overlay with OCR without writing images or sidecars."""
+    with Image.open(imagefile) as img:
+        strip = img.crop(TS_CROP_BOX)
+    return _ocr_stamp(strip)
 
 
 def read_timestamp(imagefile: str, skip_ocr: bool = False) -> str:

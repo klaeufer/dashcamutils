@@ -36,6 +36,21 @@ RapidOCR downloads its models the first time it runs, so the first run needs int
 
 The command is `dashcam-tag`; the earlier name `tag_images` still works as an alias.
 
+### Extract OCR text without modifying images
+
+```sh
+dashcam-tag --ocr-only data/GRMN*.JPG
+```
+
+This prints one `image path: OCR text` line per image to standard output. It reads
+the timestamp strip but does not change the images or create OCR sidecars, crops,
+or reports. The text is raw OCR, not batch-repaired or converted to a time zone.
+Image paths are required; failures are reported on standard error and result in
+exit status 1. `--ocr-only` cannot be combined with `--skip_ocr`, `--repair`, or
+`--validity_check_manual`.
+
+### Normal processing
+
 > **Warning: work on copies.** Processing changes original EXIF metadata and file
 > timestamps in place, but does not change the original pixels. No backup is created.
 > By default, local-time EXIF tags are removed when a location is available (see below).
@@ -98,7 +113,7 @@ usage: dashcam-tag [-h] [-c CROP_BOTTOM] [-r ANGLE] [-z TIMEZONE]
                    [--gps-time-only | --no-gps-time-only] [-d {auto,mdy,dmy}]
                    [--hemisphere {NW,NE,SW,SE}] [--repair]
                    [--interpolate | --no-interpolate] [--sort-by-time] [-s]
-                   [-v] [--verbose]
+                   [-v] [--ocr-only] [--verbose]
                    [image ...]
 
   -c, --crop-bottom CROP_BOTTOM

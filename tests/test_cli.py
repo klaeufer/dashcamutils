@@ -1,10 +1,61 @@
 import argparse
 import logging
+import subprocess
 import sys
 
 import pytest
+from PIL import Image
 
 from dashcamutils import tag_images
+
+
+def test_ocr_only_prints_results_without_writes(tmp_path, monkeypatch, capsys):
+    image = tmp_path / "sample.jpg"
+    Image.new("RGB", (1200, 1440)).save(image)
+    original = image.read_bytes()
+    before = image.stat().st_mtime_ns
+    sidecar = tmp_path / "sample.txt"
+    sidecar.write_text("keep", encoding="utf-8")
+    monkeypatch.setattr(
+        tag_images.helpers, "_ocr_stamp", lambda strip: "GARMIN 2026/10/04 16:01:31"
+    )
+    monkeypatch.setattr(sys, "argv", ["dashcam-tag", "--ocr-only", str(image)])
+    monkeypatch.setattr(
+        tag_images.autofit, "fit_segments", lambda *args: pytest.fail("autofit called")
+    )
+
+    tag_images.main()
+
+    assert capsys.readouterr().out == f"{image}: GARMIN 2026/10/04 16:01:31\n"
+    assert image.read_bytes() == original
+    assert image.stat().st_mtime_ns == before
+    assert sidecar.read_text(encoding="utf-8") == "keep"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["sample.jpg", "sample.txt"]
+
+
+def test_ocr_only_continues_after_failures(tmp_path, monkeypatch, capsys):
+    missing = tmp_path / "missing.jpg"
+    image = tmp_path / "good.jpg"
+    Image.new("RGB", (1200, 1440)).save(image)
+    monkeypatch.setattr(tag_images.helpers, "_ocr_stamp", lambda strip: "result")
+    monkeypatch.setattr(
+        sys, "argv", ["dashcam-tag", "--ocr-only", str(missing), str(image)]
+    )
+    with pytest.raises(SystemExit) as exc:
+        tag_images.main()
+    assert exc.value.code == 1
+    assert capsys.readouterr().out == f"{image}: result\n"
+
+
+@pytest.mark.parametrize(
+    "extra", [[], ["--repair"], ["--skip_ocr"], ["--validity_check_manual"]]
+)
+def test_ocr_only_rejects_missing_images_and_incompatible_modes(extra, monkeypatch):
+    images = ["image.jpg"] if extra else []
+    monkeypatch.setattr(sys, "argv", ["dashcam-tag", "--ocr-only", *extra, *images])
+    with pytest.raises(SystemExit) as exc:
+        tag_images.main()
+    assert exc.value.code == 2
 
 
 @pytest.mark.parametrize("value", ["-1", "-10", "1.5", "bad"])
@@ -42,6 +93,24 @@ def test_configure_logging_also_configures_ocr(monkeypatch):
     tag_images._configure_logging(True)
 
     assert levels == [False, True]
+
+
+@pytest.mark.parametrize(
+    ("verbose", "level"), [(False, logging.ERROR), (True, logging.DEBUG)]
+)
+def test_rapidocr_logging_level(verbose, level):
+    script = f"""
+import rapidocr
+from rapidocr.utils.log import logger
+from PIL import Image
+from dashcamutils import helpers
+rapidocr.RapidOCR = lambda: lambda image: None
+helpers.configure_ocr_logging({verbose!r})
+helpers._ocr(Image.new('RGB', (1, 1)))
+assert logger.level == {level}
+assert all(handler.level == {level} for handler in logger.handlers)
+"""
+    subprocess.run([sys.executable, "-c", script], check=True)
 
 
 def test_tqdm_logging_handler_writes_above_progress(monkeypatch):

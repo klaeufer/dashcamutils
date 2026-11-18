@@ -212,6 +212,11 @@ def main() -> None:
         action="store_true",
     )
     parser.add_argument(
+        "--ocr-only",
+        help="print OCR text for each image without modifying images or writing sidecars",
+        action="store_true",
+    )
+    parser.add_argument(
         "-v",
         "--validity_check_manual",
         help="check validity of manual timestamps",
@@ -231,6 +236,27 @@ def main() -> None:
 
     _configure_logging(args.verbose)
     logging.debug(args)
+
+    if args.ocr_only:
+        if not args.image:
+            parser.error("--ocr-only requires at least one image")
+        if args.skip_ocr or args.repair or args.validity_check_manual:
+            parser.error(
+                "--ocr-only cannot be combined with --skip_ocr, --repair, or --validity_check_manual"
+            )
+        failed = False
+        for imagefile in args.image:
+            try:
+                text = " ".join(helpers.extract_timestamp(imagefile).split())
+                if not text:
+                    raise ValueError("OCR returned no text")
+                print(f"{imagefile}: {text}")
+            except Exception as e:
+                logging.error("%s: OCR failed: %s", imagefile, e)
+                failed = True
+        if failed:
+            sys.exit(1)
+        return
 
     settings = helpers.Settings(
         crop_bottom=args.crop_bottom or 0,
