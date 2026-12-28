@@ -8,7 +8,7 @@
 
 # Purpose
 
-The current line of Garmin dash cams include a timestamp and GPS information visually in the image.
+Garmin dash cams can include a timestamp and GPS information visually in the image.
 
 ![Example dash cam image with timestamp and GPS overlay](data/GRMN0595.JPG)
 
@@ -16,6 +16,19 @@ This utility extracts this information using OCR, parses it, and populates the c
 It then crops the image to remove the timestamp and usually the vehicle hood.
 
 ![Example dash cam image in Google Photos](data/GRMN0595_in_GooglePhotos.png)
+
+## Supported images
+
+This tool is designed for Garmin Dash Cam images with burned-in telemetry
+(latitude, longitude, speed, date, and time), as shown above. The OCR strip
+location, text parsing and crop detection assume the Garmin overlay layout,
+font and background.
+
+Ordinary camera photos and images from other dash-cam brands are outside the
+current scope. They are not expected to work out of the box, even if they have
+a visible timestamp or GPS information. Support for another brand would require
+camera-specific OCR, overlay detection, parsing, metadata handling and cropping
+adaptations.
 
 
 
